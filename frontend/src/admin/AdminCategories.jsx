@@ -1,181 +1,273 @@
 import { useEffect, useState } from "react";
+import AdminLayout from "./AdminLayout";
+import ConfirmModal from "../components/ConfirmModal";
 import {
-    getCategories,
     addCategory,
-    updateCategory,
-    deleteCategory
+    deleteCategory,
+    getCategories,
+    updateCategory
 } from "../services/categoryService";
 
 function AdminCategories() {
     const [categories, setCategories] = useState([]);
     const [newCategory, setNewCategory] = useState("");
     const [loading, setLoading] = useState(true);
+    const [adding, setAdding] = useState(false);
     const [editId, setEditId] = useState(null);
     const [editName, setEditName] = useState("");
+    const [savingEdit, setSavingEdit] = useState(false);
+    const [categoryToDelete, setCategoryToDelete] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [feedback, setFeedback] = useState(null);
 
-    const fetchCategories = async () => {
+    const refreshCategories = async () => {
         try {
             const response = await getCategories();
-            setCategories(response.data);
+            setCategories(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
-            console.log("Error fetching categories:", error);
-        } finally {
-            setLoading(false);
+            console.error("Error fetching categories:", error);
         }
     };
 
     useEffect(() => {
-        fetchCategories();
+        let active = true;
+
+        const loadCategories = async () => {
+            try {
+                const response = await getCategories();
+                if (active) {
+                    setCategories(
+                        Array.isArray(response.data) ? response.data : []
+                    );
+                }
+            } catch (error) {
+                console.error("Error fetching categories:", error);
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadCategories();
+        return () => {
+            active = false;
+        };
     }, []);
 
     const handleAddCategory = async (e) => {
         e.preventDefault();
+        const trimmed = newCategory.trim();
 
-        if (!newCategory.trim()) {
-            alert("Please enter a category name.");
+        if (!trimmed) {
+            setFeedback({
+                type: "error",
+                message: "Please enter a category name."
+            });
             return;
         }
 
         try {
-            await addCategory({ name: newCategory });
-            alert("Category added successfully!");
+            setAdding(true);
+            await addCategory({ name: trimmed });
             setNewCategory("");
-            fetchCategories();
+            setFeedback({
+                type: "success",
+                message: "Category added successfully."
+            });
+            await refreshCategories();
         } catch (error) {
-            console.log("Error adding category:", error);
-            alert("Failed to add category.");
+            console.error("Error adding category:", error);
+            setFeedback({
+                type: "error",
+                message: "Failed to add category."
+            });
+        } finally {
+            setAdding(false);
         }
     };
 
     const handleUpdateCategory = async (id) => {
-        if (!editName.trim()) {
-            alert("Please enter a category name.");
+        const trimmed = editName.trim();
+        if (!trimmed) {
+            setFeedback({
+                type: "error",
+                message: "Please enter a category name."
+            });
             return;
         }
-    
+
         try {
-            await updateCategory(id, { name: editName });
-            alert("Category updated successfully!");
-    
+            setSavingEdit(true);
+            await updateCategory(id, { name: trimmed });
             setEditId(null);
             setEditName("");
-            fetchCategories();
+            setFeedback({
+                type: "success",
+                message: "Category updated successfully."
+            });
+            await refreshCategories();
         } catch (error) {
-            console.log("Error updating category:", error);
-            alert("Failed to update category.");
+            console.error("Error updating category:", error);
+            setFeedback({
+                type: "error",
+                message: "Failed to update category."
+            });
+        } finally {
+            setSavingEdit(false);
         }
     };
 
-    const handleDeleteCategory = async (id) => {
-        const confirmDelete = window.confirm(
-            "Are you sure you want to delete this category?"
-        );
-    
-        if (!confirmDelete) return;
-    
+    const handleConfirmDelete = async () => {
+        if (!categoryToDelete) return;
+
         try {
-            await deleteCategory(id);
-    
-            setCategories((previousCategories) =>
-                previousCategories.filter(
-                    (category) => category.id !== id
-                )
+            setDeleting(true);
+            await deleteCategory(categoryToDelete.id);
+            setCategories((prev) =>
+                prev.filter((cat) => cat.id !== categoryToDelete.id)
             );
-    
-            alert("Category deleted successfully!");
+            setFeedback({
+                type: "success",
+                message: "Category deleted successfully."
+            });
+            setCategoryToDelete(null);
         } catch (error) {
-            console.log("Error deleting category:", error);
-            alert("Failed to delete category.");
+            console.error("Error deleting category:", error);
+            setFeedback({
+                type: "error",
+                message: "Failed to delete category."
+            });
+        } finally {
+            setDeleting(false);
         }
     };
-
-    if (loading) {
-        return <p className="p-6">Loading categories...</p>;
-    }
 
     return (
-        <div className="p-8">
-            <h1 className="text-3xl font-bold mb-6">
-                Manage Categories
-            </h1>
+        <AdminLayout
+            title="Manage Categories"
+            subtitle="Add, edit and delete blog categories"
+        >
+            {feedback && (
+                <div
+                    className={`mb-5 rounded-lg border px-4 py-3 text-sm ${
+                        feedback.type === "success"
+                            ? "border-green-200 bg-green-50 text-green-800"
+                            : "border-red-200 bg-red-50 text-red-700"
+                    }`}
+                >
+                    {feedback.message}
+                </div>
+            )}
 
-            <form onSubmit={handleAddCategory} className="mb-8 flex gap-3">
+            <form
+                onSubmit={handleAddCategory}
+                className="mb-6 flex flex-wrap gap-3 rounded-xl border border-gray-200 bg-white p-4"
+            >
                 <input
                     type="text"
                     placeholder="Enter category name"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="border p-2 rounded w-72"
+                    className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3.5 py-2 text-sm outline-none focus:border-purple-600"
                 />
 
                 <button
                     type="submit"
-                    className="bg-purple-600 text-white px-5 py-2 rounded"
+                    disabled={adding}
+                    className="rounded-lg bg-purple-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-purple-700 disabled:opacity-50"
                 >
-                    Add Category
+                    {adding ? "Adding..." : "Add Category"}
                 </button>
             </form>
 
-            {categories.length === 0 ? (
-                <p>No categories available.</p>
+            {loading ? (
+                <p className="text-sm text-gray-500">Loading categories...</p>
+            ) : categories.length === 0 ? (
+                <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+                    No categories available.
+                </div>
             ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                     {categories.map((category) => (
                         <div
                             key={category.id}
-                            className="border rounded-lg p-4"
+                            className="rounded-xl border border-gray-200 bg-white p-4"
                         >
-            {editId === category.id ? (
-                <div className="flex gap-3">
-                    <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className="border p-2 rounded"
-                    />
+                            {editId === category.id ? (
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <input
+                                        type="text"
+                                        value={editName}
+                                        onChange={(e) => setEditName(e.target.value)}
+                                        className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-purple-600"
+                                        autoFocus
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={savingEdit}
+                                        onClick={() =>
+                                            handleUpdateCategory(category.id)
+                                        }
+                                        className="rounded-lg bg-green-600 px-4 py-2 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                                    >
+                                        Save
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditId(null)}
+                                        className="rounded-lg bg-gray-500 px-4 py-2 text-xs font-medium text-white hover:bg-gray-600"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-between gap-3">
+                                    <h2 className="text-base font-semibold text-gray-800">
+                                        {category.name}
+                                    </h2>
 
-                    <button
-                        onClick={() => handleUpdateCategory(category.id)}
-                        className="bg-green-600 text-white px-4 py-2 rounded"
-                    >
-                        Save
-                    </button>
-
-                    <button
-                        onClick={() => setEditId(null)}
-                        className="bg-gray-500 text-white px-4 py-2 rounded"
-                    >
-                        Cancel
-                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditId(category.id);
+                                                setEditName(category.name);
+                                            }}
+                                            className="rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-amber-600"
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setCategoryToDelete(category)
+                                            }
+                                            className="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-red-700"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    ))}
                 </div>
-            ) : (
-                <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-semibold">
-                        {category.name}
-                    </h2>
+            )}
 
-                    <button
-                        onClick={() => {
-                            setEditId(category.id);
-                            setEditName(category.name);
-                        }}
-                        className="bg-yellow-500 text-white px-4 py-2 rounded"
-                    >
-                        Edit
-                    </button>
-                    <button
-                        onClick={() => handleDeleteCategory(category.id)}
-                        className="bg-red-600 text-white px-4 py-2 rounded"
-                    >
-                        Delete
-                    </button>
-                </div>
-            )}                        
-            </div>
-        ))}
-    </div>
-    )}
-    </div>
+            <ConfirmModal
+                open={Boolean(categoryToDelete)}
+                title="Delete Category"
+                message={
+                    categoryToDelete
+                        ? `Are you sure you want to delete "${categoryToDelete.name}"?`
+                        : ""
+                }
+                loading={deleting}
+                onConfirm={handleConfirmDelete}
+                onCancel={() => !deleting && setCategoryToDelete(null)}
+            />
+        </AdminLayout>
     );
 }
 

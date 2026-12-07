@@ -1,5 +1,6 @@
-
 import { useEffect, useState } from "react";
+import AdminLayout from "./AdminLayout";
+import BlogForm from "./BlogForm";
 import { addBlog } from "../services/blogService";
 import { getCategories } from "../services/categoryService";
 
@@ -8,14 +9,16 @@ function AddBlog() {
     const [content, setContent] = useState("");
     const [categoryId, setCategoryId] = useState("");
     const [categories, setCategories] = useState([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [feedback, setFeedback] = useState(null);
 
     useEffect(() => {
         const fetchCategories = async () => {
             try {
                 const response = await getCategories();
-                setCategories(response.data);
+                setCategories(Array.isArray(response.data) ? response.data : []);
             } catch (error) {
-                console.log("Error fetching categories:", error);
+                console.error("Error fetching categories:", error);
             }
         };
 
@@ -24,73 +27,52 @@ function AddBlog() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setFeedback(null);
 
         try {
-            const data = {
+            setSubmitting(true);
+            await addBlog({
                 title,
                 content,
                 category_id: categoryId
-            };
+            });
 
-            await addBlog(data);
-
-            alert("Blog added successfully!");
-
+            setFeedback({
+                type: "success",
+                message: "Blog added successfully!"
+            });
             setTitle("");
             setContent("");
             setCategoryId("");
         } catch (error) {
-            console.log("Error adding blog:", error);
-            alert("Failed to add blog.");
+            console.error("Error adding blog:", error);
+            setFeedback({
+                type: "error",
+                message:
+                    error.response?.data?.message || "Failed to add blog."
+            });
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <div className="p-8">
-            <h1 className="text-3xl font-bold mb-6">Add New Blog</h1>
-
-            <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
-                <input
-                    type="text"
-                    placeholder="Enter blog title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    required
-                />
-
-                <textarea
-                    placeholder="Enter blog content"
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    rows="6"
-                    required
-                />
-
-                <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    required
-                >
-                    <option value="">Select Category</option>
-
-                    {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                            {category.name}
-                        </option>
-                    ))}
-                </select>
-
-                <button
-                    type="submit"
-                    className="bg-purple-600 text-white px-6 py-2 rounded"
-                >
-                    Add Blog
-                </button>
-            </form>
-        </div>
+        <AdminLayout title="Add New Blog" subtitle="Create a new blog post">
+            <BlogForm
+                title={title}
+                setTitle={setTitle}
+                content={content}
+                setContent={setContent}
+                categoryId={categoryId}
+                setCategoryId={setCategoryId}
+                categories={categories}
+                submitting={submitting}
+                submitLabel="Add Blog"
+                submittingLabel="Adding..."
+                feedback={feedback}
+                onSubmit={handleSubmit}
+            />
+        </AdminLayout>
     );
 }
 

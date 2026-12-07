@@ -1,6 +1,7 @@
-
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import AdminLayout from "./AdminLayout";
+import BlogForm from "./BlogForm";
 import { getBlogById, updateBlog } from "../services/blogService";
 import { getCategories } from "../services/categoryService";
 
@@ -12,19 +13,34 @@ function EditBlog() {
     const [content, setContent] = useState("");
     const [categoryId, setCategoryId] = useState("");
     const [categories, setCategories] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [feedback, setFeedback] = useState(null);
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const blog = await getBlogById(id);
-                setTitle(blog.title);
-                setContent(blog.content);
-                setCategoryId(String(blog.category_id));
+                const [blog, categoriesResponse] = await Promise.all([
+                    getBlogById(id),
+                    getCategories()
+                ]);
 
-                const response = await getCategories();
-                setCategories(response.data);
+                setTitle(blog.title || "");
+                setContent(blog.content || "");
+                setCategoryId(blog.category_id ? String(blog.category_id) : "");
+                setCategories(
+                    Array.isArray(categoriesResponse.data)
+                        ? categoriesResponse.data
+                        : []
+                );
             } catch (error) {
-                console.log("Error fetching blog:", error);
+                console.error("Error fetching blog:", error);
+                setFeedback({
+                    type: "error",
+                    message: "Failed to load blog."
+                });
+            } finally {
+                setLoading(false);
             }
         };
 
@@ -33,66 +49,50 @@ function EditBlog() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setFeedback(null);
 
         try {
+            setSubmitting(true);
             await updateBlog(id, {
                 title,
                 content,
                 category_id: categoryId
             });
 
-            alert("Blog updated successfully!");
             navigate("/admin/blogs");
         } catch (error) {
-            console.log("Error updating blog:", error);
-            alert("Failed to update blog.");
+            console.error("Error updating blog:", error);
+            setFeedback({
+                type: "error",
+                message:
+                    error.response?.data?.message || "Failed to update blog."
+            });
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <div className="p-8">
-            <h1 className="text-3xl font-bold mb-6">Edit Blog</h1>
-
-            <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
-                <input
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    required
+        <AdminLayout title="Edit Blog" subtitle="Update existing blog post">
+            {loading ? (
+                <p className="text-sm text-gray-500">Loading blog...</p>
+            ) : (
+                <BlogForm
+                    title={title}
+                    setTitle={setTitle}
+                    content={content}
+                    setContent={setContent}
+                    categoryId={categoryId}
+                    setCategoryId={setCategoryId}
+                    categories={categories}
+                    submitting={submitting}
+                    submitLabel="Update Blog"
+                    submittingLabel="Updating..."
+                    feedback={feedback}
+                    onSubmit={handleSubmit}
                 />
-
-                <textarea
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    rows="6"
-                    required
-                />
-
-                <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full border p-3 rounded"
-                    required
-                >
-                    <option value="">Select Category</option>
-
-                    {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                            {category.name}
-                        </option>
-                    ))}
-                </select>
-
-                <button
-                    type="submit"
-                    className="bg-purple-600 text-white px-6 py-2 rounded"
-                >
-                    Update Blog
-                </button>
-            </form>
-        </div>
+            )}
+        </AdminLayout>
     );
 }
 
