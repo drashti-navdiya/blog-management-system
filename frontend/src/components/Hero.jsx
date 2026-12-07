@@ -1,6 +1,6 @@
 function Hero() {
     return (
-        <section className="bg-gray-900 px-6 py-20 text-white">
+        <section id="home" className="bg-gray-900 px-6 py-20 text-white">
             <div className="mx-auto max-w-6xl text-center ">
                 <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-indigo-400">
                     Welcome to BlogSpace
@@ -19,7 +19,8 @@ function Hero() {
                     className="mt-8 rounded-lg bg-indigo-600 px-6 py-3 font-medium transition hover:bg-indigo-700"
                 >
                     Explore Categories
-                </button>            </div>
+                </button>
+            </div>
         </section>
     );
 }

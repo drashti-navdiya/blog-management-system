@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
+const verifyAdmin = require("../middleware/authMiddleware");
 
 // Get all categories
 router.get("/", (req, res) => {
@@ -19,7 +20,7 @@ router.get("/", (req, res) => {
 });
 
 // Add new category
-router.post("/", (req, res) => {
+router.post("/", verifyAdmin, (req, res) => {
     const { name } = req.body;
 
     if (!name) {
@@ -45,8 +46,43 @@ router.post("/", (req, res) => {
     });
 });
 
+
+// Update category
+router.put("/:id", verifyAdmin, (req, res) => {
+    const { id } = req.params;
+    const { name } = req.body;
+
+    if (!name) {
+        return res.status(400).json({
+            message: "Category name is required"
+        });
+    }
+
+    const sql = "UPDATE categories SET name = ? WHERE id = ?";
+
+    db.query(sql, [name, id], (err, result) => {
+        if (err) {
+            return res.status(500).json({
+                message: "Error updating category",
+                error: err.message
+            });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Category not found"
+            });
+        }
+
+        res.status(200).json({
+            message: "Category updated successfully"
+        });
+    });
+});
+
+
 // Delete category
-router.delete("/:id", (req, res) => {
+router.delete("/:id", verifyAdmin, (req, res) => {
     const { id } = req.params;
 
     const sql = "DELETE FROM categories WHERE id = ?";
