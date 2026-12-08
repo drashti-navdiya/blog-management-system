@@ -14,8 +14,8 @@ import {
 
 const MENU_ITEMS = [
     { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
-    { name: "Manage Blogs", path: "/admin/blogs", icon: FileText },
-    { name: "Categories", path: "/admin/categories", icon: Tags },
+    // { name: "Manage Blogs", path: "/admin/blogs", icon: FileText },
+    // { name: "Categories", path: "/admin/categories", icon: Tags },
     { name: "Add New Blog", path: "/admin/add-blog", icon: PlusCircle }
 ];
 

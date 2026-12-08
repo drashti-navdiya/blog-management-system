@@ -56,7 +56,7 @@ function Navbar() {
                     ))}
 
                     <Link
-                        to="/admin"
+                        to="/admin/login"
                         className="rounded-lg bg-purple-600 px-4 py-2 text-white transition hover:bg-purple-700"
                     >
                         Admin
@@ -86,7 +86,7 @@ function Navbar() {
                         </button>
                     ))}
                     <Link
-                        to="/admin"
+                        to="/admin/login"
                         onClick={() => setMenuOpen(false)}
                         className="rounded-lg bg-purple-600 px-4 py-2 text-center text-sm font-medium text-white"
                     >

@@ -17,6 +17,7 @@ router.post("/login", (req, res) => {
 
     db.query(sql, [email], async (err, results) => {
         if (err) {
+            console.error("Database error:", err);
             return res.status(500).json({
                 message: "Database error"
             });
@@ -28,39 +29,51 @@ router.post("/login", (req, res) => {
             });
         }
 
-        const admin = results[0];
+        try {
+            const admin = results[0];
 
-        const isMatch = await bcrypt.compare(
-            password,
-            admin.password
-        );
+            const isMatch = await bcrypt.compare(
+                password,
+                admin.password
+            );
 
-        if (!isMatch) {
-            return res.status(401).json({
-                message: "Invalid email or password"
+            if (!isMatch) {
+                return res.status(401).json({
+                    message: "Invalid email or password"
+                });
+            }
+
+            if (!process.env.JWT_SECRET) {
+                throw new Error("JWT_SECRET is missing");
+            }
+
+            const token = jwt.sign(
+                {
+                    id: admin.id,
+                    email: admin.email,
+                    role: "admin"
+                },
+                process.env.JWT_SECRET,
+                { expiresIn: "1d" }
+            );
+
+            return res.status(200).json({
+                message: "Login successful",
+                token,
+                admin: {
+                    id: admin.id,
+                    name: admin.name,
+                    email: admin.email
+                }
+            });
+
+        } catch (error) {
+            console.error("Login processing error:", error);
+
+            return res.status(500).json({
+                message: "Login processing failed"
             });
         }
-
-        const token = jwt.sign(
-            {
-                id: admin.id,
-                email: admin.email,
-                role: "admin"
-            },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        );
-
-        res.status(200).json({
-            message: "Login successful",
-            token,
-            admin: {
-                id: admin.id,
-                name: admin.name,
-                email: admin.email
-            }
-        });
     });
 });
-
 module.exports = router;
