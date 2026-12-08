@@ -1,7 +1,8 @@
+
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: "http://localhost:3000/api"
+    baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000/api"
 });
 
 api.interceptors.request.use((config) => {
@@ -22,6 +23,7 @@ api.interceptors.response.use(
         if (error.response?.status === 401 && !isLoginRequest) {
             localStorage.removeItem("token");
             localStorage.removeItem("admin");
+
             if (window.location.pathname !== "/admin/login") {
                 window.location.href = "/admin/login";
             }
