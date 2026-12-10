@@ -53,6 +53,7 @@ router.get("/:id", (req, res) => {
     });
 });
 
+
 // Add new blog post
 router.post("/", verifyAdmin, (req, res) => {
     const { title, content, category_id } = req.body;
@@ -63,22 +64,36 @@ router.post("/", verifyAdmin, (req, res) => {
         });
     }
 
-    const sql = `
-        INSERT INTO posts (title, content, category_id)
-        VALUES (?, ?, ?)
-    `;
+    // Generate a new ID
+    const generateId = "INSERT INTO id_generator () VALUES ()";
 
-    db.query(sql, [title, content, category_id], (err, result) => {
+    db.query(generateId, (err, result) => {
         if (err) {
             return res.status(500).json({
-                message: "Error adding blog post",
+                message: "Error generating blog ID",
                 error: err.message
             });
         }
 
-        res.status(201).json({
-            message: "Blog post added successfully",
-            postId: result.insertId
+        const newId = result.insertId;
+
+        const sql = `
+            INSERT INTO posts (id, title, content, category_id)
+            VALUES (?, ?, ?, ?)
+        `;
+
+        db.query(sql, [newId, title, content, category_id], (err, result) => {
+            if (err) {
+                return res.status(500).json({
+                    message: "Error adding blog post",
+                    error: err.message
+                });
+            }
+
+            res.status(201).json({
+                message: "Blog post added successfully",
+                postId: newId
+            });
         });
     });
 });

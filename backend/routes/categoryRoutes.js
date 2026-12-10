@@ -19,6 +19,7 @@ router.get("/", (req, res) => {
     });
 });
 
+
 // Add new category
 router.post("/", verifyAdmin, (req, res) => {
     const { name } = req.body;
@@ -29,19 +30,33 @@ router.post("/", verifyAdmin, (req, res) => {
         });
     }
 
-    const sql = "INSERT INTO categories (name) VALUES (?)";
+    // Generate a new ID
+    const generateId = "INSERT INTO id_generator () VALUES ()";
 
-    db.query(sql, [name], (err, result) => {
+    db.query(generateId, (err, result) => {
         if (err) {
             return res.status(500).json({
-                message: "Error adding category",
+                message: "Error generating category ID",
                 error: err.message
             });
         }
 
-        res.status(201).json({
-            message: "Category added successfully",
-            categoryId: result.insertId
+        const newId = result.insertId;
+
+        const sql = "INSERT INTO categories (id, name) VALUES (?, ?)";
+
+        db.query(sql, [newId, name], (err, result) => {
+            if (err) {
+                return res.status(500).json({
+                    message: "Error adding category",
+                    error: err.message
+                });
+            }
+
+            res.status(201).json({
+                message: "Category added successfully",
+                categoryId: newId
+            });
         });
     });
 });
